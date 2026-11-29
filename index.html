@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Food Rescue - Save Food, Feed Lives</title>
+
+    <!-- CSS File -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header class="game-header">
+        <h1>🍎 FOOD RESCUE</h1>
+        <p>Save Food, Feed Lives ❤️</p>
+        <span>UN Sustainable Development Goal 2 - Zero Hunger</span>
+    </header>
+
+    <main class="game-container">
+
+        <!-- Game Information -->
+        <section class="game-info">
+
+            <div class="info-card">
+                <h3>⭐ Score</h3>
+                <p id="score">0</p>
+            </div>
+
+            <div class="info-card">
+                <h3>🧺 Food Collected</h3>
+                <p id="foodCount">0</p>
+            </div>
+
+            <div class="info-card">
+                <h3>❤️ Lives</h3>
+                <p id="lives">3</p>
+            </div>
+
+        </section>
+
+        <!-- Game Area -->
+        <section class="game-area">
+
+            <div class="game-title">
+                <h2>🌍 Your Food Rescue Mission</h2>
+                <p>Collect surplus food and deliver it to people in need!</p>
+            </div>
+
+            <canvas id="gameCanvas"
+                    width="900"
+                    height="500">
+                Your browser does not support HTML Canvas.
+            </canvas>
+
+            <!-- Game Message -->
+            <div id="gameMessage" class="game-message">
+                <h2>🍀 Welcome, Food Hero!</h2>
+                <p>Your mission is to rescue food and fight hunger.</p>
+                <button id="startBtn">START GAME 🚀</button>
+            </div>
+
+        </section>
+
+        <!-- Instructions -->
+        <section class="instructions">
+
+            <h2>🎮 How to Play</h2>
+
+            <div class="instruction-list">
+                <p>⬅️ Move Left</p>
+                <p>➡️ Move Right</p>
+                <p>⬆️ Jump</p>
+                <p>🍎 Collect Safe Food</p>
+                <p>🏠 Deliver Food to Donation Centres</p>
+            </div>
+
+        </section>
+
+        <!-- Game Controls -->
+        <section class="controls">
+
+            <button id="pauseBtn">⏸ Pause</button>
+
+            <button id="restartBtn">🔄 Restart</button>
+
+        </section>
+
+        <!-- Mission -->
+        <section class="mission">
+
+            <h2>🌱 Our Mission</h2>
+
+            <p>
+                Rescue safe surplus food from restaurants and supermarkets.
+                Deliver it to community donation centres.
+                Together, we can reduce food waste and fight hunger!
+            </p>
+
+            <h3>ZERO HUNGER - SDG 2 🌍</h3>
+
+        </section>
+
+    </main>
+
+    <footer>
+        <p>FOOD RESCUE | A Step Towards Zero Hunger ❤️</p>
+    </footer>
+
+    <!-- JavaScript File -->
+    <script src="script.js"></script>
+
+</body>
+</html>
