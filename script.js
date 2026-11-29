@@ -1,282 +1,724 @@
-const canvas = document.getElementById("gameCanvas");
-const ctx = canvas.getContext("2d");
+// ==========================================
+// FOOD RESCUE - SAVE FOOD, FEED LIVES
+// 2D CARTOON ADVENTURE GAME
+// ==========================================
 
-const scoreDisplay = document.getElementById("score");
-const foodDisplay = document.getElementById("foodCount");
-const livesDisplay = document.getElementById("lives");
-const message = document.getElementById("gameMessage");
+const $ = id => document.getElementById(id);
 
-const startBtn = document.getElementById("startBtn");
-const pauseBtn = document.getElementById("pauseBtn");
-const restartBtn = document.getElementById("restartBtn");
+const startScreen = $("startScreen");
+const gameScreen = $("gameScreen");
+const winScreen = $("winScreen");
+
+const player = $("player");
+const environment = $("environment");
 
 let score = 0;
-let foodCount = 0;
-let lives = 3;
+let inventory = 0;
+let meals = 0;
+let delivered = 0;
+let mission = 0;
+
 let running = false;
 let paused = false;
-let gameOver = false;
+let panelOpen = false;
 
-const ground = 420;
+let playerX = 43;
+let playerY = 45;
 
-const player = {
-    x: 70,
-    y: 340,
-    width: 45,
-    height: 65,
-    speed: 5,
-    velocityY: 0,
-    jumping: false
-};
+let gameMinutes = 8 * 60;
+let expiryTime = 45;
+let expiryTimer = null;
+let clockTimer = null;
 
-const keys = {};
+let keys = {};
 
-const foods = [
-    { x: 180, y: 375, emoji: "🍎", collected: false },
-    { x: 290, y: 375, emoji: "🥕", collected: false },
-    { x: 410, y: 375, emoji: "🍞", collected: false },
-    { x: 530, y: 375, emoji: "🥛", collected: false },
-    { x: 650, y: 375, emoji: "🍌", collected: false }
+const foodItems = $("foodItems");
+
+const missions = [
+    {
+        title: "MISSION 1: RESTAURANT RESCUE",
+        description: "Meet the chef and rescue 5 portions of safe surplus food.",
+        progress: "0 / 5"
+    },
+    {
+        title: "MISSION 2: SUPERMARKET RESCUE",
+        description: "Rescue 5 eligible food items before their expiry countdown.",
+        progress: "0 / 5"
+    },
+    {
+        title: "MISSION 3: COMMUNITY KITCHEN",
+        description: "Take your rescued food to the chef and prepare 10 meals.",
+        progress: "0 / 10"
+    },
+    {
+        title: "MISSION 4: DONATION CENTRE",
+        description: "Deliver 10 freshly prepared meals to a shelter home.",
+        progress: "0 / 10"
+    },
+    {
+        title: "MISSION 5: FLOOD EMERGENCY",
+        description: "Deliver 10 emergency meal boxes to flood-affected families.",
+        progress: "0 / 10"
+    }
 ];
 
-function drawBackground() {
-    // Sky
-    ctx.fillStyle = "#A8E6FF";
-    ctx.fillRect(0, 0, 900, 500);
+const foodEmoji = ["🍎", "🥕", "🍞", "🥛", "🍌", "🥪", "🥬", "🍚", "🥔", "🍊"];
 
-    // Sun
-    ctx.fillStyle = "#FFD93D";
-    ctx.beginPath();
-    ctx.arc(800, 65, 35, 0, Math.PI * 2);
-    ctx.fill();
+// ------------------------------------------
+// START GAME
+// ------------------------------------------
 
-    // Clouds
-    ctx.font = "45px Arial";
-    ctx.fillText("☁️", 100, 90);
-    ctx.fillText("☁️", 450, 110);
+$("startBtn").addEventListener("click", () => {
+    startScreen.hidden = true;
+    gameScreen.hidden = false;
 
-    // Restaurant
-    ctx.fillStyle = "#FFADAD";
-    ctx.fillRect(30, 240, 180, 180);
+    running = true;
 
-    ctx.fillStyle = "#C0392B";
-    ctx.fillRect(20, 220, 200, 30);
+    showMission();
+    updateDisplay();
+    drawPlayer();
 
-    ctx.fillStyle = "white";
-    ctx.font = "bold 19px Arial";
-    ctx.fillText("RESTAURANT", 45, 275);
+    showMessage(
+        "WELCOME, FOOD HERO! 🌍",
+        "Your mission is to rescue safe surplus food, prepare meals and help people facing hunger."
+    );
 
-    ctx.font = "45px Arial";
-    ctx.fillText("🍽️", 90, 350);
+    startClock();
+});
 
-    // Supermarket
-    ctx.fillStyle = "#FFD6A5";
-    ctx.fillRect(290, 250, 180, 170);
+$("instructionsBtn").addEventListener("click", () => {
+    const instructions = $("instructions");
+    instructions.hidden = !instructions.hidden;
+});
 
-    ctx.fillStyle = "#E67E22";
-    ctx.fillRect(280, 230, 200, 30);
+// ------------------------------------------
+// MISSION DISPLAY
+// ------------------------------------------
 
-    ctx.fillStyle = "#263238";
-    ctx.font = "bold 18px Arial";
-    ctx.fillText("SUPERMARKET", 300, 280);
+function showMission() {
+    const current = missions[mission];
 
-    ctx.font = "45px Arial";
-    ctx.fillText("🛒", 355, 355);
-
-    // Donation centre
-    ctx.fillStyle = "#B7E4C7";
-    ctx.fillRect(730, 240, 150, 180);
-
-    ctx.fillStyle = "#2D6A4F";
-    ctx.fillRect(720, 220, 170, 30);
-
-    ctx.fillStyle = "white";
-    ctx.font = "bold 16px Arial";
-    ctx.fillText("DONATE", 765, 275);
-
-    ctx.font = "45px Arial";
-    ctx.fillText("🏠", 780, 355);
-
-    // Ground
-    ctx.fillStyle = "#65B741";
-    ctx.fillRect(0, ground, 900, 80);
-
-    ctx.fillStyle = "#387A35";
-    ctx.fillRect(0, ground, 900, 8);
+    $("missionTitle").textContent = current.title;
+    $("missionText").textContent = current.description;
+    $("missionProgress").textContent = current.progress;
 }
 
-function drawFoods() {
-    foods.forEach(food => {
-        if (!food.collected) {
-            ctx.font = "32px Arial";
-            ctx.fillText(food.emoji, food.x, food.y);
-        }
-    });
+function updateProgress(value) {
+    missions[mission].progress = value;
+    $("missionProgress").textContent = value;
 }
+
+function updateDisplay() {
+    $("score").textContent = score;
+    $("inventory").textContent = inventory + meals;
+    $("foodCount").textContent = inventory + meals;
+    $("foodItems").setAttribute("aria-label", "Food items");
+}
+
+// ------------------------------------------
+// GAME CLOCK AND DAY-NIGHT CYCLE
+// ------------------------------------------
+
+function startClock() {
+    clearInterval(clockTimer);
+
+    clockTimer = setInterval(() => {
+        if (!running || paused) return;
+
+        gameMinutes += 5;
+
+        const hours = Math.floor(gameMinutes / 60) % 24;
+        const minutes = gameMinutes % 60;
+
+        const suffix = hours >= 12 ? "PM" : "AM";
+        const displayHour = hours % 12 || 12;
+
+        $("gameTime").textContent =
+            String(displayHour).padStart(2, "0") + ":" +
+            String(minutes).padStart(2, "0") + " " + suffix;
+
+        updateDayNight();
+    }, 3000);
+}
+
+function updateDayNight() {
+    const hour = Math.floor(gameMinutes / 60) % 24;
+
+    if (hour >= 6 && hour < 17) {
+        environment.className = "environment";
+        $("sky").textContent = "☀️";
+    } else if (hour >= 17 && hour < 19) {
+        environment.className = "environment evening";
+        $("sky").textContent = "🌇";
+    } else {
+        environment.className = "environment night";
+        $("sky").textContent = "🌙 ⭐";
+    }
+}
+
+// ------------------------------------------
+// PLAYER MOVEMENT
+// ------------------------------------------
 
 function drawPlayer() {
-    ctx.font = "48px Arial";
-    ctx.fillText("🦸", player.x, player.y + 45);
+    player.style.left = playerX + "%";
+    player.style.top = playerY + "%";
 }
 
-function drawInstructions() {
-    ctx.fillStyle = "#245C43";
-    ctx.font = "bold 17px Arial";
-    ctx.fillText("COLLECT FOOD AND DELIVER IT!", 280, 30);
-}
+function movePlayer(direction) {
+    if (!running || paused || panelOpen) return;
 
-function updatePlayer() {
-    if (keys["ArrowRight"] || keys["d"]) {
-        player.x += player.speed;
-    }
+    const speed = 3;
 
-    if (keys["ArrowLeft"] || keys["a"]) {
-        player.x -= player.speed;
-    }
+    if (direction === "up") playerY -= speed;
+    if (direction === "down") playerY += speed;
+    if (direction === "left") playerX -= speed;
+    if (direction === "right") playerX += speed;
 
-    if (player.jumping) {
-        player.y += player.velocityY;
-        player.velocityY += 0.6;
+    playerX = Math.max(2, Math.min(94, playerX));
+    playerY = Math.max(5, Math.min(82, playerY));
 
-        if (player.y >= 340) {
-            player.y = 340;
-            player.velocityY = 0;
-            player.jumping = false;
-        }
-    }
-
-    player.x = Math.max(0, Math.min(855, player.x));
-}
-
-function checkFoodCollection() {
-    foods.forEach(food => {
-        if (
-            !food.collected &&
-            Math.abs(player.x - food.x) < 40 &&
-            Math.abs(player.y - 340) < 55
-        ) {
-            food.collected = true;
-            foodCount++;
-            score += 10;
-
-            scoreDisplay.textContent = score;
-            foodDisplay.textContent = foodCount;
-        }
-    });
-}
-
-function checkDelivery() {
-    if (player.x > 730 && foodCount > 0) {
-        score += foodCount * 20;
-
-        alert(
-            "🎉 Food successfully delivered!\n" +
-            "Bonus points earned!\n" +
-            "Total Score: " + score
-        );
-
-        foods.forEach(food => food.collected = false);
-
-        foodCount = 0;
-        player.x = 70;
-
-        scoreDisplay.textContent = score;
-        foodDisplay.textContent = foodCount;
-
-        if (score >= 150) {
-            winGame();
-        }
-    }
-}
-
-function winGame() {
-    running = false;
-    gameOver = true;
-
-    message.style.display = "block";
-    message.innerHTML = `
-        <h2>🏆 YOU ARE A FOOD HERO!</h2>
-        <p>You completed your food rescue mission!</p>
-        <p>Final Score: ${score}</p>
-        <button onclick="location.reload()">PLAY AGAIN 🔄</button>
-    `;
-}
-
-function drawGame() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    drawBackground();
-    drawInstructions();
-    drawFoods();
     drawPlayer();
 }
 
-function gameLoop() {
-    if (!running || paused) return;
-
-    updatePlayer();
-    checkFoodCollection();
-    checkDelivery();
-    drawGame();
-
-    if (running && !paused) {
-        requestAnimationFrame(gameLoop);
-    }
-}
-
-function startGame() {
-    if (gameOver) return;
-
-    message.style.display = "none";
-    running = true;
-    paused = false;
-    pauseBtn.textContent = "⏸ Pause";
-
-    gameLoop();
-}
-
-startBtn.addEventListener("click", startGame);
-
-pauseBtn.addEventListener("click", () => {
-    if (!running && !paused) return;
-
-    paused = !paused;
-
-    if (paused) {
-        pauseBtn.textContent = "▶ Resume";
-    } else {
-        pauseBtn.textContent = "⏸ Pause";
-        gameLoop();
-    }
-});
-
-restartBtn.addEventListener("click", () => {
-    location.reload();
-});
-
 document.addEventListener("keydown", event => {
-    keys[event.key] = true;
-
     if (
-        ["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(event.key)
+        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "]
+        .includes(event.key)
     ) {
         event.preventDefault();
     }
 
-    if (
-        (event.key === "ArrowUp" || event.key === " ") &&
-        !player.jumping &&
-        running &&
-        !paused
-    ) {
-        player.jumping = true;
-        player.velocityY = -12;
+    keys[event.key.toLowerCase()] = true;
+
+    if (event.key === " " && running && !paused) {
+        interact();
     }
 });
 
 document.addEventListener("keyup", event => {
-    keys[event.key] = false;
+    keys[event.key.toLowerCase()] = false;
 });
 
-// Initial game screen
-drawGame();
+function movementLoop() {
+    if (running && !paused && !panelOpen) {
+        if (keys["arrowup"] || keys["w"]) movePlayer("up");
+        if (keys["arrowdown"] || keys["s"]) movePlayer("down");
+        if (keys["arrowleft"] || keys["a"]) movePlayer("left");
+        if (keys["arrowright"] || keys["d"]) movePlayer("right");
+    }
+
+    requestAnimationFrame(movementLoop);
+}
+
+movementLoop();
+
+// On-screen movement buttons
+
+document.querySelectorAll("[data-move]").forEach(button => {
+    const direction = button.dataset.move;
+
+    button.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        keys["button-" + direction] = true;
+    });
+
+    button.addEventListener("pointerup", () => {
+        keys["button-" + direction] = false;
+    });
+
+    button.addEventListener("pointerleave", () => {
+        keys["button-" + direction] = false;
+    });
+
+    button.addEventListener("pointercancel", () => {
+        keys["button-" + direction] = false;
+    });
+});
+
+const originalMovementLoop = movementLoop;
+
+// ------------------------------------------
+// LOCATION DETECTION
+// ------------------------------------------
+
+const locations = {
+    restaurant: { x: 15, y: 30, radius: 15 },
+    supermarket: { x: 85, y: 30, radius: 15 },
+    kitchen: { x: 15, y: 82, radius: 15 },
+    shelter: { x: 85, y: 82, radius: 15 },
+    floodCamp: { x: 50, y: 82, radius: 17 }
+};
+
+function getNearestLocation() {
+    let nearest = null;
+    let smallestDistance = Infinity;
+
+    for (const [name, position] of Object.entries(locations)) {
+        const distance = Math.hypot(
+            playerX - position.x,
+            playerY - position.y
+        );
+
+        if (distance < smallestDistance) {
+            smallestDistance = distance;
+            nearest = name;
+        }
+    }
+
+    if (smallestDistance < 19) return nearest;
+
+    return null;
+}
+
+// ------------------------------------------
+// INTERACTION PANEL
+// ------------------------------------------
+
+function showPanel(title, content, buttons) {
+    panelOpen = true;
+
+    $("panelTitle").textContent = title;
+    $("panelContent").innerHTML = content;
+
+    const actions = $("panelActions");
+    actions.innerHTML = "";
+
+    buttons.forEach(item => {
+        const button = document.createElement("button");
+        button.textContent = item.label;
+
+        button.addEventListener("click", item.action);
+
+        actions.appendChild(button);
+    });
+
+    $("interactionPanel").hidden = false;
+}
+
+function closePanel() {
+    $("interactionPanel").hidden = true;
+    panelOpen = false;
+}
+
+$("closePanel").addEventListener("click", closePanel);
+
+// ------------------------------------------
+// INTERACT WITH LOCATIONS
+// ------------------------------------------
+
+function interact() {
+    if (!running || paused || panelOpen) return;
+
+    const location = getNearestLocation();
+
+    if (!location) {
+        showMessage(
+            "EXPLORE THE WORLD! 🗺️",
+            "Move closer to a building or character to interact."
+        );
+        return;
+    }
+
+    if (location === "restaurant") restaurantMission();
+    if (location === "supermarket") supermarketMission();
+    if (location === "kitchen") kitchenMission();
+    if (location === "shelter") shelterMission();
+    if (location === "floodCamp") floodMission();
+}
+
+$("interactBtn").addEventListener("click", interact);
+
+// ------------------------------------------
+// MISSION 1 - RESTAURANT
+// ------------------------------------------
+
+let restaurantFood = 0;
+
+function restaurantMission() {
+    if (mission !== 0) {
+        showMessage("RESTAURANT", "You have completed the restaurant rescue mission.");
+        return;
+    }
+
+    showPanel(
+        "🏨 RESTAURANT KITCHEN",
+        `
+        <p>👨‍🍳 Chef: Welcome, Food Hero!</p>
+        <p>We have safe, untouched surplus food after serving our customers.</p>
+        <h3>Food rescued: ${restaurantFood}/5</h3>
+        `,
+        [
+            {
+                label: "Collect Surplus Food 🍱",
+                action: collectRestaurantFood
+            }
+        ]
+    );
+}
+
+function collectRestaurantFood() {
+    if (restaurantFood >= 5) return;
+
+    restaurantFood++;
+    inventory++;
+    score += 10;
+
+    updateDisplay();
+    updateProgress(restaurantFood + " / 5");
+
+    if (restaurantFood === 5) {
+        closePanel();
+        mission = 1;
+        showMission();
+
+        showMessage(
+            "RESTAURANT MISSION COMPLETED! 🎉",
+            "You rescued 5 portions of safe surplus food. Now visit the supermarket!"
+        );
+    } else {
+        restaurantMission();
+    }
+}
+
+// ------------------------------------------
+// MISSION 2 - SUPERMARKET
+// ------------------------------------------
+
+let supermarketFood = 0;
+
+function supermarketMission() {
+    if (mission !== 1) {
+        showMessage("SUPERMARKET", "Complete the previous mission first.");
+        return;
+    }
+
+    showPanel(
+        "🏪 SUPERMARKET RESCUE",
+        `
+        <p>🧑‍💼 Manager: Some food products are nearing their expiry dates!</p>
+        <p>Collect eligible products before the countdown ends.</p>
+        <h3>⏳ Time left: <span id="expiryDisplay">${expiryTime}</span> seconds</h3>
+        <h3>Products rescued: ${supermarketFood}/5</h3>
+        `,
+        [
+            {
+                label: "Start Rescue! 🥕",
+                action: collectSupermarketFood
+            }
+        ]
+    );
+
+    if (!expiryTimer) {
+        expiryTimer = setInterval(() => {
+            if (!running || paused || mission !== 1) return;
+
+            expiryTime--;
+
+            const display = $("expiryDisplay");
+
+            if (display) display.textContent = expiryTime;
+
+            if (expiryTime <= 0 && supermarketFood < 5) {
+                clearInterval(expiryTimer);
+                expiryTimer = null;
+                closePanel();
+
+                showMessage(
+                    "TIME IS UP! ⏰",
+                    "Some products were not rescued in time. Start the supermarket mission again."
+                );
+
+                expiryTime = 45;
+            }
+        }, 1000);
+    }
+}
+
+function collectSupermarketFood() {
+    if (mission !== 1 || supermarketFood >= 5) return;
+
+    supermarketFood++;
+    inventory++;
+    score += 15;
+
+    updateDisplay();
+    updateProgress(supermarketFood + " / 5");
+
+    if (supermarketFood === 5) {
+        clearInterval(expiryTimer);
+        expiryTimer = null;
+
+        closePanel();
+
+        mission = 2;
+        gameMinutes = 18 * 60;
+        updateDayNight();
+        showMission();
+
+        showMessage(
+            "SUPERMARKET RESCUE COMPLETE! 🛒",
+            "You rescued 5 eligible food products. Evening is arriving. Take all 10 food portions to the community kitchen!"
+        );
+    } else {
+        supermarketMission();
+    }
+}
+
+// ------------------------------------------
+// MISSION 3 - COMMUNITY KITCHEN
+// ------------------------------------------
+
+function kitchenMission() {
+    if (mission !== 2) {
+        showMessage("COMMUNITY KITCHEN", "Complete the earlier rescue missions first.");
+        return;
+    }
+
+    showPanel(
+        "👨‍🍳 COMMUNITY KITCHEN",
+        `
+        <p>Chef: Wonderful! You have collected ${inventory} food portions.</p>
+        <p>Let's prepare 10 nutritious meals for donation.</p>
+        <h3>🥘 Meals prepared: ${meals}/10</h3>
+        `,
+        [
+            {
+                label: "Prepare 10 Meals 🍛",
+                action: prepareMeals
+            }
+        ]
+    );
+}
+
+function prepareMeals() {
+    if (inventory < 10) {
+        showMessage("NOT ENOUGH FOOD", "Collect 10 eligible food portions first.");
+        return;
+    }
+
+    inventory -= 10;
+    meals += 10;
+    score += 100;
+
+    updateDisplay();
+    updateProgress(meals + " / 10");
+
+    mission = 3;
+    gameMinutes = 21 * 60;
+    updateDayNight();
+    showMission();
+
+    closePanel();
+
+    showMessage(
+        "10 MEALS PREPARED! 🍱",
+        "The chef has packed 10 fresh meals. Night has arrived. Deliver them to the donation centre!"
+    );
+}
+
+// ------------------------------------------
+// MISSION 4 - DONATION CENTRE
+// ------------------------------------------
+
+function shelterMission() {
+    if (mission !== 3) {
+        showMessage("DONATION CENTRE", "Your meals will be delivered here after preparation.");
+        return;
+    }
+
+    showPanel(
+        "🏠 COMMUNITY SHELTER",
+        `
+        <p>👩‍⚕️ Volunteer: We are happy to receive your food!</p>
+        <p>Meals ready for delivery: ${meals}</p>
+        <p>Help families and people staying in our shelter.</p>
+        `,
+        [
+            {
+                label: "Deliver 10 Meals ❤️",
+                action: deliverShelterMeals
+            }
+        ]
+    );
+}
+
+function deliverShelterMeals() {
+    if (meals < 10) return;
+
+    meals -= 10;
+    delivered += 10;
+    score += 200;
+
+    updateDisplay();
+
+    mission = 4;
+
+    $("floodCamp").style.display = "block";
+    $("vehicle").style.display = "block";
+
+    $("weather").classList.add("rain");
+
+    gameMinutes = 23 * 60;
+    updateDayNight();
+    showMission();
+
+    closePanel();
+
+    showMessage(
+        "10 MEALS DELIVERED! ❤️",
+        "The shelter families received their meals. But an emergency has started! Heavy flooding has affected nearby communities."
+    );
+}
+
+// ------------------------------------------
+// MISSION 5 - FLOOD EMERGENCY
+// ------------------------------------------
+
+let emergencyMeals = 10;
+
+function floodMission() {
+    if (mission !== 4) {
+        showMessage("FLOOD RELIEF CAMP", "Complete the earlier missions first.");
+        return;
+    }
+
+    showPanel(
+        "🌧️ FLOOD EMERGENCY",
+        `
+        <p>Emergency Alert!</p>
+        <p>Flooding has affected nearby families.</p>
+        <p>Volunteers need urgent food supplies.</p>
+        <h3>Emergency meal boxes: ${emergencyMeals}/10</h3>
+        `,
+        [
+            {
+                label: "Deliver Emergency Meals 🚚",
+                action: deliverEmergencyMeals
+            }
+        ]
+    );
+}
+
+function deliverEmergencyMeals() {
+    if (emergencyMeals !== 10) return;
+
+    delivered += emergencyMeals;
+    score += 300;
+
+    emergencyMeals = 0;
+
+    updateDisplay();
+    updateProgress("10 / 10");
+
+    closePanel();
+
+    finishGame();
+}
+
+// ------------------------------------------
+// MESSAGES
+// ------------------------------------------
+
+function showMessage(title, text) {
+    const box = $("gameMessage");
+
+    box.hidden = false;
+
+    box.innerHTML = `
+        <h2>${title}</h2>
+        <p style="margin:15px 0;line-height:1.6">${text}</p>
+        <button id="messageContinue">CONTINUE ▶</button>
+    `;
+
+    $("messageContinue").addEventListener("click", () => {
+        box.hidden = true;
+    });
+}
+
+// ------------------------------------------
+// MAP
+// ------------------------------------------
+
+$("mapBtn").addEventListener("click", () => {
+    showPanel(
+        "🗺️ RESCUE MAP",
+        `
+        🏨 Restaurant<br>
+        🏪 Supermarket<br>
+        👨‍🍳 Community Kitchen<br>
+        🏠 Donation Centre<br>
+        ⛺ Flood Relief Camp<br>
+        <br>
+        Follow your current mission to choose your destination.
+        `,
+        [
+            {
+                label: "Close Map",
+                action: closePanel
+            }
+        ]
+    );
+});
+
+// ------------------------------------------
+// INVENTORY
+// ------------------------------------------
+
+$("inventoryBtn").addEventListener("click", () => {
+    showPanel(
+        "🎒 FOOD INVENTORY",
+        `
+        <p>🍎 Rescued food portions: ${inventory}</p>
+        <p>🍱 Prepared meals: ${meals}</p>
+        <p>❤️ Total meals delivered: ${delivered}</p>
+        <p>⭐ Rescue score: ${score}</p>
+        `,
+        [
+            {
+                label: "Close Inventory",
+                action: closePanel
+            }
+        ]
+    );
+});
+
+// ------------------------------------------
+// PAUSE AND RESUME
+// ------------------------------------------
+
+$("pauseBtn").addEventListener("click", () => {
+    if (!running) return;
+
+    paused = !paused;
+
+    $("pauseBtn").textContent = paused ? "▶" : "⏸";
+});
+
+// ------------------------------------------
+// GAME COMPLETION
+// ------------------------------------------
+
+function finishGame() {
+    running = false;
+
+    clearInterval(clockTimer);
+    clearInterval(expiryTimer);
+
+    gameScreen.hidden = true;
+    winScreen.hidden = false;
+
+    $("finalScore").textContent = "Your rescue score: " + score;
+    $("mealsDelivered").textContent =
+        "Meals delivered: " + delivered;
+
+    $("missionTitle").textContent = "ALL MISSIONS COMPLETED";
+}
+
+$("playAgainBtn").addEventListener("click", () => {
+    location.reload();
+});
+
+// ------------------------------------------
+// END OF GAME
+// ==========================================
